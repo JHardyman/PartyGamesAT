@@ -4,14 +4,14 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 
 const app = express();
-const path = require('path');
 const frontendDir = path.join(__dirname, '..', 'Frontend');
 
-app.use(express.static(frontendDir));
-app.get('/', (req, res) => {
-  res.sendFile(path.join(frontendDir, 'titlescreen.html'));
-});
 app.use(cors());
+app.use(express.static(frontendDir));
+
+app.get('/', (req, res) => {
+    res.sendFile(path.join(frontendDir, 'titlescreen.html'));
+});
 
 const server = http.createServer(app);
 
