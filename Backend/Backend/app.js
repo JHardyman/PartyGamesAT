@@ -4,6 +4,8 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 
 const app = express();
+const path = require('path');
+app.use(express.static(path.join(__dirname, 'Frontend')));
 app.use(cors());
 
 const server = http.createServer(app);
@@ -103,7 +105,7 @@ io.on('connection', (socket) => {
     });
 });
 
-const PORT = 4000;
+const PORT = process.env.PORT ||4000;
 server.listen(PORT, () => {
     console.log(`Game Server is running on port ${PORT}`);
 });
