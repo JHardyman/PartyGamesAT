@@ -25,9 +25,9 @@ jobs:
 
       - name: npm install, build, and test
         run: |
-          npm -- prefix ./Backend/Backend install
-          npm -- prefix ./Backend/Backend run build --if-present
-          npm -- prefix ./Backend/Backend run test --if-present
+          npm -- prefix ./Backend install
+          npm -- prefix ./Backend run build --if-present
+          npm -- prefix ./Backend run test --if-present
       
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
