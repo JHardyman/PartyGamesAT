@@ -3,8 +3,8 @@
   "WorkspaceRootPath": "C:\\Users\\isabe\\OneDrive\\Documents\\PartyGamesAT\\Backend\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{28467D11-EA47-6A05-AA27-145AE108EBEE}|Backend\\Backend.esproj|c:\\users\\isabe\\onedrive\\documents\\partygamesat\\backend\\backend\\app.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
-      "RelativeMoniker": "D:0:0:{28467D11-EA47-6A05-AA27-145AE108EBEE}|Backend\\Backend.esproj|solutionrelative:backend\\app.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\isabe\\OneDrive\\Documents\\PartyGamesAT\\Backend\\Backend\\app.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:Backend\\app.js||{14D17961-FE51-464D-9111-C4AF11D7D99A}"
     }
   ],
   "DocumentGroupContainers": [
@@ -24,10 +24,8 @@
               "RelativeDocumentMoniker": "Backend\\app.js",
               "ToolTip": "C:\\Users\\isabe\\OneDrive\\Documents\\PartyGamesAT\\Backend\\Backend\\app.js",
               "RelativeToolTip": "Backend\\app.js",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAsAAAADAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001646|",
               "WhenOpened": "2026-11-09T02:48:00.95Z",
-              "EditorCaption": "",
               "OwnerCaption": "%2"
             }
           ]
