@@ -6,6 +6,10 @@ const cors = require('cors');
 const app = express();
 const path = require('path');
 app.use(express.static(path.join(__dirname, 'Frontend')));
+app.use(express.static(frontendDir));
+app.get('/', (req, res) => {
+    res.sendFile(path.join(frontendDir, 'titlescreen.html'));
+});
 app.use(cors());
 
 const server = http.createServer(app);
