@@ -220,15 +220,21 @@
                 }
             };
 
+            pc.oniceconnectionstatechange = () => {
+                console.log(`ICE state with ${peerId}:`, pc.iceConnectionState);
+            };
+
             pc.ontrack = (event) => {
                 let audioEl = document.getElementById(`audio-${peerId}`);
                 if (!audioEl) {
                     audioEl = document.createElement('audio');
                     audioEl.id = `audio-${peerId}`;
                     audioEl.autoplay = true;
+                    audioEl.playsInline = true;
                     document.body.appendChild(audioEl);
                 }
                 audioEl.srcObject = event.streams[0];
+                audioEl.play().catch((err) => console.warn('Audio autoplay blocked:', err));
             };
 
             if (isInitiator) {
