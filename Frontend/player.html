@@ -67,7 +67,14 @@
         let isMuted = false;
         const peers = {};
         const rtcConfig = {
-            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                {
+                    urls: 'turn:YOUR_TURN_SERVER:3478',
+                    username: 'YOUR_USERNAME',
+                    credential: 'YOUR_PASSWORD'
+                }
+            ]
         };
 
         socket.on('connect', () => {
@@ -167,6 +174,11 @@
             try {
                 localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
                 isMuted = false;
+
+                // Unlock/resume audio elements on user tap (helpful on iPadOS)
+                document.querySelectorAll('audio').forEach((audioEl) => {
+                    audioEl.play().catch(() => { });
+                });
 
                 document.getElementById('joinVoiceBtn').disabled = true;
                 document.getElementById('muteVoiceBtn').disabled = false;
