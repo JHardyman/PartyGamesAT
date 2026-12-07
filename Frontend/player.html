@@ -1,146 +1,283 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Party Game Player Controller</title>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <title>Party Game Player Controller</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 </head>
 <body style="font-family: sans-serif; text-align: center; padding: 50px;">
 
-  <div style="text-align: left; padding: 10px;">
-    <button onclick="returnToMenu()" style="padding: 8px 16px; font-size: 14px; cursor: pointer;">
-      ← Back to Main Menu
-    </button>
-  </div>
+    <div style="text-align: left; padding: 10px;">
+        <button onclick="returnToMenu()" style="padding: 8px 16px; font-size: 14px; cursor: pointer;">
+            ← Back to Main Menu
+        </button>
+    </div>
 
-  <h1>Join Room</h1>
-  <p id="connectionStatus" style="color: red; font-weight: bold;">Status: Disconnected</p>
+    <h1>Join Room</h1>
+    <p id="connectionStatus" style="color: red; font-weight: bold;">Status: Disconnected</p>
 
-  <div id="joinForm">
-    <input id="playerName" placeholder="Enter Your Name" style="padding: 10px; font-size: 16px; margin: 5px;"><br>
-    <input id="roomCode" placeholder="4-Letter Room Code" style="padding: 10px; font-size: 16px; margin: 5px; text-transform: uppercase;"><br>
-    <button onclick="joinRoom()" style="font-size: 20px; padding: 10px 20px; margin-top: 10px; cursor: pointer;">
-      Join Room
-    </button>
-  </div>
+    <div id="joinForm">
+        <input id="playerName" placeholder="Enter Your Name" style="padding: 10px; font-size: 16px; margin: 5px;"><br>
+        <input id="roomCode" placeholder="4-Letter Room Code" style="padding: 10px; font-size: 16px; margin: 5px; text-transform: uppercase;"><br>
+        <button onclick="joinRoom()" style="font-size: 20px; padding: 10px 20px; margin-top: 10px; cursor: pointer;">
+            Join Room
+        </button>
+    </div>
 
-  <h3>Players Joined:</h3>
-  <ul id="playerList" style="list-style: none; padding: 0; font-size: 20px;"></ul>
+    <!-- PLAYERS JOINED (HIDDEN UNTIL JOINED) -->
+    <div id="playersSection" style="display: none; margin-top: 20px;">
+        <h3>Players Joined:</h3>
+        <ul id="playerList" style="list-style: none; padding: 0; font-size: 20px;"></ul>
+    </div>
 
-  <div id="gameController" style="display: none; margin-top: 30px;">
-    <h2 id="welcomeMsg"></h2>
-    <p>You are in! Vote on a game to play first below: (doesn't do anything right now)</p>
-    <button onclick="sendAction('Option A')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option A</button>
-    <button onclick="sendAction('Option B')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option B</button>
-  </div>
+    <!-- VOICE CHAT SECTION -->
+    <div id="voiceSection" style="display: none; border: 1px solid #ccc; width: 300px; margin: 20px auto; padding: 10px; border-radius: 8px;">
+        <h3>Waiting Room Voice</h3>
+        <button id="joinVoiceBtn" onclick="joinVoiceChat()" style="padding: 6px 12px; cursor: pointer;">
+            Enable Mic
+        </button>
+        <button id="muteVoiceBtn" onclick="toggleMuteVoice()" disabled style="padding: 6px 12px; cursor: pointer;">
+            Mute
+        </button>
+        <p id="voiceStatus" style="font-size: 13px; color: #555; margin: 8px 0 0;">Mic off</p>
+    </div>
 
-<!Live Chat Box>
-<div id="chatSection" style="display: none; border: 1px solid #ccc; width: 300px; margin: 20px auto; padding: 10px; border-radius: 8px;">
-  <h3>Lobby Chat</h3>
-  <div id="chatMessages" style="height: 150px; overflow-y: auto; border: 1px solid #eee; text-align: left; padding: 5px; margin-bottom: 10px; background: #fff;"></div>
-  <input id="chatInput" placeholder="Type a message..." style="width: 65%; padding: 5px;">
-  <button onclick="sendChatMessage()" style="padding: 5px 10px;">Send</button>
-</div>
+    <div id="gameController" style="display: none; margin-top: 30px;">
+        <h2 id="welcomeMsg"></h2>
+        <p>You are in! Vote on a game to play first below: (doesn't do anything right now)</p>
+        <button onclick="sendAction('Option A')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option A</button>
+        <button onclick="sendAction('Option B')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option B</button>
+    </div>
 
-  <script>
-    const socket = io();
+    <!-- LIVE CHAT BOX -->
+    <div id="chatSection" style="display: none; border: 1px solid #ccc; width: 300px; margin: 20px auto; padding: 10px; border-radius: 8px;">
+        <h3>Lobby Chat</h3>
+        <div id="chatMessages" style="height: 150px; overflow-y: auto; border: 1px solid #eee; text-align: left; padding: 5px; margin-bottom: 10px; background: #fff;"></div>
+        <input id="chatInput" placeholder="Type a message..." style="width: 65%; padding: 5px;">
+        <button onclick="sendChatMessage()" style="padding: 5px 10px;">Send</button>
+    </div>
 
-    socket.on('connect', () => {
-      const status = document.getElementById('connectionStatus');
-      status.innerText = 'Status: Connected to Server!';
-      status.style.color = 'green';
-    });
+    <script>
+        const socket = io();
 
-    socket.on('connect_error', () => {
-      const status = document.getElementById('connectionStatus');
-      status.innerText = 'Status: Cannot reach server.';
-      status.style.color = 'red';
-    });
+        let currentRoomCode = '';
+        let currentSenderName = '';
 
-    function joinRoom() {
-      const name = document.getElementById('playerName').value;
-      const code = document.getElementById('roomCode').value;
+        // Voice chat state
+        let localStream = null;
+        let isMuted = false;
+        const peers = {};
+        const rtcConfig = {
+            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+        };
 
-      if (!name || !code) {
-        alert('Please fill in both fields!');
-        return;
-      }
-      socket.emit('join_room', { roomCode: code, playerName: name });
-    }
+        socket.on('connect', () => {
+            const status = document.getElementById('connectionStatus');
+            status.innerText = 'Status: Connected to Server!';
+            status.style.color = 'green';
+        });
 
-    socket.on('joined_successfully', ({ roomCode }) => {
-      document.getElementById('joinForm').style.display = 'none';
-      document.getElementById('gameController').style.display = 'block';
-      document.getElementById('welcomeMsg').innerText = `Room: ${roomCode}`;
-    });
+        socket.on('connect_error', () => {
+            const status = document.getElementById('connectionStatus');
+            status.innerText = 'Status: Cannot reach server.';
+            status.style.color = 'red';
+        });
 
-    socket.on('error_message', (msg) => {
-      alert(msg);
-    });
+        function joinRoom() {
+            const name = document.getElementById('playerName').value.trim();
+            const code = document.getElementById('roomCode').value.trim().toUpperCase();
 
-    function sendAction(choice) {
-      console.log('Player action:', choice);
-      socket.emit('player_action', { choice: choice });
-    }
+            if (!name || !code) {
+                alert('Please fill in both fields!');
+                return;
+            }
+            socket.emit('join_room', { roomCode: code, playerName: name });
+        }
 
-    function returnToMenu() {
-      if (typeof socket !== 'undefined') {
-        socket.disconnect();
-      }
-      window.location.href = 'titlescreen.html';
-    }
+        socket.on('joined_successfully', ({ roomCode }) => {
+            currentRoomCode = roomCode;
+            currentSenderName = document.getElementById('playerName').value.trim() || 'Player';
+            document.getElementById('joinForm').style.display = 'none';
+            document.getElementById('playersSection').style.display = 'block';
+            document.getElementById('voiceSection').style.display = 'block';
+            document.getElementById('gameController').style.display = 'block';
+            document.getElementById('welcomeMsg').innerText = `Room: ${roomCode}`;
+            document.getElementById('chatSection').style.display = 'block';
+        });
 
-    // Update player list on screen (copied from host. was only there originally)
-    socket.on('player_list_updated', (players) => {
-      const list = document.getElementById('playerList');
-      list.innerHTML = '';
-      players.forEach(p => {
-        const li = document.createElement('li');
-        li.innerText = p.name;
-        list.appendChild(li);
-      });
-    });
+        socket.on('error_message', (msg) => {
+            alert(msg);
+        });
 
-let currentRoomCode = '';
-let currentSenderName = '';
+        function sendAction(choice) {
+            console.log('Player action:', choice);
+            socket.emit('player_action', { choice: choice });
+        }
 
-// Update your joined_successfully callback to save details & reveal chat:
-socket.on('joined_successfully', ({ roomCode }) => {
-  currentRoomCode = roomCode;
-  currentSenderName = document.getElementById('playerName').value;
-  document.getElementById('joinForm').style.display = 'none';
-  document.getElementById('gameController').style.display = 'block';
-  document.getElementById('welcomeMsg').innerText = `Room: ${roomCode}`;
-  document.getElementById('chatSection').style.display = 'block'; // Show Chat
-});
+        function returnToMenu() {
+            leaveVoiceChat();
+            if (typeof socket !== 'undefined') {
+                socket.disconnect();
+            }
+            window.location.href = 'titlescreen.html';
+        }
 
-// Send chat message
-function sendChatMessage() {
-  const input = document.getElementById('chatInput');
-  if (!input.value.trim()) return;
+        // Update player list on screen
+        socket.on('player_list_updated', (players) => {
+            const list = document.getElementById('playerList');
+            list.innerHTML = '';
+            players.forEach(p => {
+                const li = document.createElement('li');
+                li.innerText = p.name;
+                list.appendChild(li);
+            });
+        });
 
-  socket.emit('send_chat', {
-    roomCode: currentRoomCode,
-    message: input.value,
-    senderName: currentSenderName
-  });
-  input.value = '';
-}
+        // Send chat message
+        function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            if (!input.value.trim()) return;
 
-// Send message when pressing Enter
-document.getElementById('chatInput').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') {
-     event.preventDefault();
-     sendChatMessage();
-  }
-});
+            socket.emit('send_chat', {
+                roomCode: currentRoomCode,
+                message: input.value,
+                senderName: currentSenderName
+            });
+            input.value = '';
+        }
 
-// Receive and display chat message
-socket.on('receive_chat', ({ sender, text }) => {
-  const box = document.getElementById('chatMessages');
-  box.innerHTML += `<p style="margin: 4px 0;"><strong>${sender}:</strong> ${text}</p>`;
-  box.scrollTop = box.scrollHeight;
-});
+        // Send message when pressing Enter
+        document.getElementById('chatInput').addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendChatMessage();
+            }
+        });
 
-  </script>
+        // Receive and display chat message
+        socket.on('receive_chat', ({ sender, text }) => {
+            const box = document.getElementById('chatMessages');
+            box.innerHTML += `<p style="margin: 4px 0;"><strong>${sender}:</strong> ${text}</p>`;
+            box.scrollTop = box.scrollHeight;
+        });
+
+        // --- VOICE CHAT (WebRTC + Socket.io) ---
+        async function joinVoiceChat() {
+            if (!currentRoomCode) return;
+
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                isMuted = false;
+
+                document.getElementById('joinVoiceBtn').disabled = true;
+                document.getElementById('muteVoiceBtn').disabled = false;
+                document.getElementById('muteVoiceBtn').innerText = 'Mute';
+                document.getElementById('voiceStatus').innerText = 'Mic active (unmuted)';
+
+                socket.emit('voice-join', { roomId: currentRoomCode });
+            } catch (err) {
+                console.error('Microphone error:', err);
+                document.getElementById('voiceStatus').innerText = 'Mic blocked or unavailable';
+            }
+        }
+
+        function toggleMuteVoice() {
+            if (!localStream) return;
+            const audioTrack = localStream.getAudioTracks()[0];
+            if (!audioTrack) return;
+
+            isMuted = !isMuted;
+            audioTrack.enabled = !isMuted;
+
+            document.getElementById('muteVoiceBtn').innerText = isMuted ? 'Unmute' : 'Mute';
+            document.getElementById('voiceStatus').innerText = isMuted ? 'Mic muted' : 'Mic active (unmuted)';
+        }
+
+        function leaveVoiceChat() {
+            Object.keys(peers).forEach((peerId) => {
+                peers[peerId].close();
+                delete peers[peerId];
+                const audioEl = document.getElementById(`audio-${peerId}`);
+                if (audioEl) audioEl.remove();
+            });
+
+            if (localStream) {
+                localStream.getTracks().forEach((track) => track.stop());
+                localStream = null;
+            }
+        }
+
+        function createPeerConnection(peerId, isInitiator) {
+            const pc = new RTCPeerConnection(rtcConfig);
+            peers[peerId] = pc;
+
+            if (localStream) {
+                localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+            }
+
+            pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('voice-ice', { to: peerId, candidate: event.candidate });
+                }
+            };
+
+            pc.ontrack = (event) => {
+                let audioEl = document.getElementById(`audio-${peerId}`);
+                if (!audioEl) {
+                    audioEl = document.createElement('audio');
+                    audioEl.id = `audio-${peerId}`;
+                    audioEl.autoplay = true;
+                    document.body.appendChild(audioEl);
+                }
+                audioEl.srcObject = event.streams[0];
+            };
+
+            if (isInitiator) {
+                pc.onnegotiationneeded = async () => {
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    socket.emit('voice-offer', { to: peerId, offer });
+                };
+            }
+
+            return pc;
+        }
+
+        socket.on('voice-peer-joined', ({ peerId }) => {
+            if (!localStream) return;
+            createPeerConnection(peerId, true);
+        });
+
+        socket.on('voice-offer', async ({ from, offer }) => {
+            if (!localStream) return;
+            const pc = peers[from] || createPeerConnection(from, false);
+            await pc.setRemoteDescription(new RTCSessionDescription(offer));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            socket.emit('voice-answer', { to: from, answer });
+        });
+
+        socket.on('voice-answer', async ({ from, answer }) => {
+            const pc = peers[from];
+            if (pc) {
+                await pc.setRemoteDescription(new RTCSessionDescription(answer));
+            }
+        });
+
+        socket.on('voice-ice', async ({ from, candidate }) => {
+            const pc = peers[from];
+            if (pc && candidate) {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+        });
+
+        socket.on('voice-peer-left', ({ peerId }) => {
+            if (peers[peerId]) {
+                peers[peerId].close();
+                delete peers[peerId];
+            }
+            const audioEl = document.getElementById(`audio-${peerId}`);
+            if (audioEl) audioEl.remove();
+        });
+    </script>
 </body>
 </html>
