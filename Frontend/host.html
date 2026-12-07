@@ -128,6 +128,15 @@ function sendChatMessage() {
   input.value = '';
 }
 
+// Send message when pressing Enter
+document.getElementById('chatInput').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+     event.preventDefault();
+     sendChatMessage();
+  }
+});
+
+
 // Receive and display chat message
 socket.on('receive_chat', ({ sender, text }) => {
   const box = document.getElementById('chatMessages');
