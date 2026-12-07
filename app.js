@@ -37,7 +37,7 @@ io.on('connection', (socket) => {
     // Host creates a room AND joins as Player 1
     socket.on('create_room', ({ hostName }) => {
         const roomCode = generateCode();
-        const name = hostName.trim() || 'Host';
+        const name = (hostName || '').trim() || 'Host';
 
         rooms[roomCode] = {
             host: socket.id,
@@ -54,7 +54,7 @@ io.on('connection', (socket) => {
 
     // Mobile players join the room
     socket.on('join_room', ({ roomCode, playerName }) => {
-        const code = roomCode.toUpperCase();
+        const code = (roomCode || '').toUpperCase();
         if (rooms[code]) {
             socket.join(code);
             rooms[code].players.push({ id: socket.id, name: playerName });
@@ -69,12 +69,35 @@ io.on('connection', (socket) => {
 
     // Handle live chat messages
     socket.on('send_chat', ({ roomCode, message, senderName }) => {
-        const code = roomCode.toUpperCase();
+        const code = (roomCode || '').toUpperCase();
         // Broadcast the message to everyone in the room (including the sender)
         io.to(code).emit('receive_chat', {
             sender: senderName,
             text: message
         });
+    });
+
+    // --- VOICE CHAT SIGNALING (WebRTC) ---
+    socket.on('voice-join', ({ roomId }) => {
+        const code = (roomId || '').toUpperCase();
+        if (!code) return;
+        socket.join(code);
+        socket.to(code).emit('voice-peer-joined', { peerId: socket.id });
+    });
+
+    socket.on('voice-offer', ({ to, offer }) => {
+        if (!to || !offer) return;
+        io.to(to).emit('voice-offer', { from: socket.id, offer });
+    });
+
+    socket.on('voice-answer', ({ to, answer }) => {
+        if (!to || !answer) return;
+        io.to(to).emit('voice-answer', { from: socket.id, answer });
+    });
+
+    socket.on('voice-ice', ({ to, candidate }) => {
+        if (!to || !candidate) return;
+        io.to(to).emit('voice-ice', { from: socket.id, candidate });
     });
 
     // Handle player disconnects
@@ -89,6 +112,9 @@ io.on('connection', (socket) => {
             const playerIndex = room.players.findIndex(p => p.id === socket.id);
 
             if (playerIndex !== -1) {
+                // Tell peers in the room to clean up any voice connection with this socket
+                socket.to(roomCode).emit('voice-peer-left', { peerId: socket.id });
+
                 // Remove the player from the array
                 const removedPlayer = room.players.splice(playerIndex, 1)[0];
                 console.log(`[LEFT] ${removedPlayer.name} left room ${roomCode}`);
@@ -109,7 +135,7 @@ io.on('connection', (socket) => {
     });
 });
 
-const PORT = process.env.PORT ||4000;
+const PORT = process.env.PORT || 4000;
 server.listen(PORT, () => {
     console.log(`Game Server is running on port ${PORT}`);
 });
