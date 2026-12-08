@@ -32,6 +32,9 @@
     <!-- VOICE CHAT SECTION -->
     <div id="voiceSection" style="display: none; border: 1px solid #ccc; width: 300px; margin: 20px auto; padding: 10px; border-radius: 8px;">
         <h3>Waiting Room Voice</h3>
+        <p id="speakingDisplay" style="font-size: 13px; font-weight: bold; color: #222; margin: 8px 0 0;">
+            nobody is speaking
+        </p>
         <button id="joinVoiceBtn" onclick="joinVoiceChat()" style="padding: 6px 12px; cursor: pointer;">
             Enable Mic
         </button>
@@ -77,6 +80,102 @@
             ]
         };
 
+        // Speaking indicator state
+        const speakingPeers = {}; // { [socketId]: displayName }
+        let audioCtx = null;
+        let speakingTimer = null;
+        let lastSpeakingState = false;
+
+        function formatSpeakers(names) {
+            if (!names || names.length === 0) {
+                return 'nobody is speaking';
+            }
+            if (names.length === 1) {
+                return `${names[0]} is speaking`;
+            }
+            return `${names.join(' and ')} are speaking`;
+        }
+
+        function updateSpeakingUI() {
+            const activeNames = Object.values(speakingPeers).filter(Boolean);
+            const el = document.getElementById('speakingDisplay');
+            if (el) {
+                el.innerText = formatSpeakers(activeNames);
+            }
+        }
+
+        function startSpeakingDetector(stream) {
+            stopSpeakingDetector();
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass || !stream) return;
+
+            audioCtx = new AudioContextClass();
+            const source = audioCtx.createMediaStreamSource(stream);
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+            speakingTimer = setInterval(() => {
+                const audioTrack = stream.getAudioTracks()[0];
+                const canSpeak = Boolean(audioTrack && audioTrack.enabled && !isMuted);
+
+                let isTalking = false;
+                if (canSpeak) {
+                    analyser.getByteFrequencyData(dataArray);
+                    let sum = 0;
+                    for (let i = 0; i < dataArray.length; i++) {
+                        sum += dataArray[i];
+                    }
+                    const avgVolume = sum / dataArray.length;
+                    isTalking = avgVolume > 12;
+                }
+
+                if (isTalking !== lastSpeakingState) {
+                    lastSpeakingState = isTalking;
+                    const myName = currentSenderName || 'Player';
+
+                    if (isTalking) {
+                        speakingPeers[socket.id] = myName;
+                    } else {
+                        delete speakingPeers[socket.id];
+                    }
+                    updateSpeakingUI();
+
+                    if (currentRoomCode) {
+                        socket.emit('voice-speaking', {
+                            roomId: currentRoomCode,
+                            isSpeaking: isTalking,
+                            name: myName
+                        });
+                    }
+                }
+            }, 150);
+        }
+
+        function stopSpeakingDetector() {
+            if (speakingTimer) {
+                clearInterval(speakingTimer);
+                speakingTimer = null;
+            }
+            if (audioCtx) {
+                audioCtx.close().catch(() => { });
+                audioCtx = null;
+            }
+            lastSpeakingState = false;
+            if (socket && socket.id && speakingPeers[socket.id]) {
+                delete speakingPeers[socket.id];
+                if (currentRoomCode) {
+                    socket.emit('voice-speaking', {
+                        roomId: currentRoomCode,
+                        isSpeaking: false
+                    });
+                }
+            }
+            updateSpeakingUI();
+        }
+
         socket.on('connect', () => {
             const status = document.getElementById('connectionStatus');
             status.innerText = 'Status: Connected to Server!';
@@ -109,6 +208,7 @@
             document.getElementById('gameController').style.display = 'block';
             document.getElementById('welcomeMsg').innerText = `Room: ${roomCode}`;
             document.getElementById('chatSection').style.display = 'block';
+            updateSpeakingUI();
         });
 
         socket.on('error_message', (msg) => {
@@ -181,6 +281,7 @@
                 document.getElementById('voiceStatus').innerText = 'Mic active (unmuted)';
 
                 socket.emit('voice-join', { roomId: currentRoomCode });
+                startSpeakingDetector(localStream);
             } catch (err) {
                 console.error('Microphone error:', err);
                 document.getElementById('voiceStatus').innerText = 'Mic blocked or unavailable';
@@ -197,9 +298,23 @@
 
             document.getElementById('muteVoiceBtn').innerText = isMuted ? 'Unmute' : 'Mute';
             document.getElementById('voiceStatus').innerText = isMuted ? 'Mic muted' : 'Mic active (unmuted)';
+
+            if (isMuted && lastSpeakingState) {
+                lastSpeakingState = false;
+                delete speakingPeers[socket.id];
+                updateSpeakingUI();
+                if (currentRoomCode) {
+                    socket.emit('voice-speaking', {
+                        roomId: currentRoomCode,
+                        isSpeaking: false
+                    });
+                }
+            }
         }
 
         function leaveVoiceChat() {
+            stopSpeakingDetector();
+
             Object.keys(peers).forEach((peerId) => {
                 peers[peerId].close();
                 delete peers[peerId];
@@ -283,6 +398,15 @@
             }
         });
 
+        socket.on('voice-speaking', ({ peerId, isSpeaking, name }) => {
+            if (isSpeaking) {
+                speakingPeers[peerId] = name || 'Player';
+            } else {
+                delete speakingPeers[peerId];
+            }
+            updateSpeakingUI();
+        });
+
         socket.on('voice-peer-left', ({ peerId }) => {
             if (peers[peerId]) {
                 peers[peerId].close();
@@ -290,6 +414,11 @@
             }
             const audioEl = document.getElementById(`audio-${peerId}`);
             if (audioEl) audioEl.remove();
+
+            if (speakingPeers[peerId]) {
+                delete speakingPeers[peerId];
+                updateSpeakingUI();
+            }
         });
     </script>
 </body>

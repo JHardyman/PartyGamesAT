@@ -100,6 +100,16 @@ io.on('connection', (socket) => {
         io.to(to).emit('voice-ice', { from: socket.id, candidate });
     });
 
+    socket.on('voice-speaking', ({ roomId, isSpeaking, name }) => {
+        const code = (roomId || '').toUpperCase();
+        if (!code) return;
+        socket.to(code).emit('voice-speaking', {
+            peerId: socket.id,
+            isSpeaking,
+            name
+        });
+    });
+
     // Handle player disconnects
     socket.on('disconnect', () => {
         console.log(`[DISCONNECTED] ${socket.id}`);
