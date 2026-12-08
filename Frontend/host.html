@@ -71,9 +71,9 @@
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
                 {
-                    urls: 'turn:YOUR_TURN_SERVER:3478',
-                    username: 'YOUR_USERNAME',
-                    credential: 'YOUR_PASSWORD'
+                    urls: 'turn:free.expressturn.com:3478',
+                    username: '0000000002112061092',
+                    credential: '+hAbtfGtQf5X5+uDcim9DNxeQro='
                 }
             ]
         };
@@ -132,7 +132,6 @@
             window.location.href = 'titlescreen.html';
         }
 
-        // Send chat message
         function sendChatMessage() {
             const input = document.getElementById('chatInput');
             if (!input.value.trim()) return;
@@ -146,7 +145,6 @@
             input.value = '';
         }
 
-        // Send on Enter key (Shift+Enter still allowed if needed)
         document.getElementById('chatInput').addEventListener('keydown', (event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
@@ -154,7 +152,6 @@
             }
         });
 
-        // Receive and display chat message
         socket.on('receive_chat', ({ sender, text }) => {
             const box = document.getElementById('chatMessages');
             box.innerHTML += `<p style="margin: 4px 0;"><strong>${sender}:</strong> ${text}</p>`;
@@ -169,7 +166,6 @@
                 localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
                 isMuted = false;
 
-                // Unlock/resume audio elements on user tap (helpful on iPadOS)
                 document.querySelectorAll('audio').forEach((audioEl) => {
                     audioEl.play().catch(() => { });
                 });
@@ -293,3 +289,6 @@
     </script>
 </body>
 </html>
+```[cite: 1]
+
+Ready for the player/sender code whenever you are!
