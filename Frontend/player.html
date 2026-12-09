@@ -46,9 +46,14 @@
 
     <div id="gameController" style="display: none; margin-top: 30px;">
         <h2 id="welcomeMsg"></h2>
-        <p>You are in! Vote on a game to play first below: (doesn't do anything right now)</p>
-        <button onclick="sendAction('Option A')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option A</button>
-        <button onclick="sendAction('Option B')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option B</button>
+        <p>You are in! Vote on a game to play first below:</p>
+
+        <div id="playerVoteButtons">
+            <button onclick="sendAction('Option A')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option A</button>
+            <button onclick="sendAction('Option B')" style="font-size: 18px; padding: 15px 30px; margin: 10px;">Option B</button>
+        </div>
+        <p id="playerVotedText" style="display: none; font-size: 18px; font-weight: bold;"></p>
+        <p id="playerGameStartedBanner" style="display: none; font-size: 18px; font-weight: bold; color: green; margin-top: 12px;"></p>
     </div>
 
     <!-- LIVE CHAT BOX -->
@@ -216,9 +221,21 @@
         });
 
         function sendAction(choice) {
-            console.log('Player action:', choice);
-            socket.emit('player_action', { choice: choice });
+            if (!currentRoomCode) return;
+            document.getElementById('playerVoteButtons').style.display = 'none';
+            const votedEl = document.getElementById('playerVotedText');
+            votedEl.innerText = `you have voted for ${choice}`;
+            votedEl.style.display = 'block';
+            socket.emit('cast_vote', { roomCode: currentRoomCode, choice });
         }
+
+        socket.on('game_started', ({ choice }) => {
+            const banner = document.getElementById('playerGameStartedBanner');
+            if (banner) {
+                banner.innerText = `Host is starting ${choice}! (Game screen not built yet)`;
+                banner.style.display = 'block';
+            }
+        });
 
         function returnToMenu() {
             leaveVoiceChat();

@@ -31,6 +31,30 @@ function generateCode() {
     return code;
 }
 
+function getVoteSummary(room) {
+    const counts = { 'Option A': 0, 'Option B': 0 };
+    Object.values(room.votes || {}).forEach((choice) => {
+        if (counts[choice] !== undefined) {
+            counts[choice] += 1;
+        }
+    });
+
+    if (counts['Option A'] === counts['Option B']) {
+        return {
+            counts,
+            leader: null,
+            isTie: true
+        };
+    }
+
+    const leader = counts['Option A'] > counts['Option B'] ? 'Option A' : 'Option B';
+    return {
+        counts,
+        leader,
+        isTie: false
+    };
+}
+
 io.on('connection', (socket) => {
     console.log(`[CONNECTED] ${socket.id}`);
 
@@ -41,7 +65,8 @@ io.on('connection', (socket) => {
 
         rooms[roomCode] = {
             host: socket.id,
-            players: [{ id: socket.id, name: name }]
+            players: [{ id: socket.id, name: name }],
+            votes: {}
         };
 
         socket.join(roomCode);
@@ -49,6 +74,7 @@ io.on('connection', (socket) => {
         // Send the code to the host screen and update their player list
         socket.emit('room_created', { roomCode });
         io.to(roomCode).emit('player_list_updated', rooms[roomCode].players);
+        socket.emit('vote_updated', getVoteSummary(rooms[roomCode]));
         console.log(`[ROOM CREATED] ${name} opened room ${roomCode}`);
     });
 
@@ -61,10 +87,31 @@ io.on('connection', (socket) => {
 
             socket.emit('joined_successfully', { roomCode: code });
             io.to(code).emit('player_list_updated', rooms[code].players);
+            io.to(code).emit('vote_updated', getVoteSummary(rooms[code]));
             console.log(`[JOINED] ${playerName} joined ${code}`);
         } else {
             socket.emit('error_message', 'Room code not found.');
         }
+    });
+
+    // Handle game option votes
+    socket.on('cast_vote', ({ roomCode, choice }) => {
+        const code = (roomCode || '').toUpperCase();
+        const room = rooms[code];
+        if (!room) return;
+        if (choice !== 'Option A' && choice !== 'Option B') return;
+
+        room.votes[socket.id] = choice;
+        io.to(code).emit('vote_updated', getVoteSummary(room));
+    });
+
+    // Handle host starting the chosen game
+    socket.on('start_game', ({ roomCode, choice }) => {
+        const code = (roomCode || '').toUpperCase();
+        const room = rooms[code];
+        if (!room || socket.id !== room.host) return;
+
+        io.to(code).emit('game_started', { choice });
     });
 
     // Handle live chat messages
@@ -125,6 +172,11 @@ io.on('connection', (socket) => {
                 // Tell peers in the room to clean up any voice connection with this socket
                 socket.to(roomCode).emit('voice-peer-left', { peerId: socket.id });
 
+                // Remove any vote from this socket and update tally
+                if (room.votes && room.votes[socket.id]) {
+                    delete room.votes[socket.id];
+                }
+
                 // Remove the player from the array
                 const removedPlayer = room.players.splice(playerIndex, 1)[0];
                 console.log(`[LEFT] ${removedPlayer.name} left room ${roomCode}`);
@@ -137,6 +189,8 @@ io.on('connection', (socket) => {
                     console.log(`[ROOM CLOSED] Host left room ${roomCode}`);
                     io.to(roomCode).emit('error_message', 'Host has left the game. (eventually this will redirect to titlescreen but it doesnt right now)');
                     delete rooms[roomCode];
+                } else {
+                    io.to(roomCode).emit('vote_updated', getVoteSummary(room));
                 }
 
                 break;

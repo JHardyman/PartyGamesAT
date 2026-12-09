@@ -48,8 +48,19 @@
     <div id="hostController" style="display: none; border: 2px solid #333; margin-top: 30px; padding: 20px; border-radius: 8px;">
         <h2>Host Controls (will have more stuff later)</h2>
         <p>You are in! Vote on a game to play first below:</p>
-        <button onclick="sendHostAction('Option A')" style="font-size: 18px; padding: 10px 20px; margin: 5px;">Option A</button>
-        <button onclick="sendHostAction('Option B')" style="font-size: 18px; padding: 10px 20px; margin: 5px;">Option B</button>
+
+        <div id="hostVoteButtons">
+            <button onclick="sendHostAction('Option A')" style="font-size: 18px; padding: 10px 20px; margin: 5px;">Option A</button>
+            <button onclick="sendHostAction('Option B')" style="font-size: 18px; padding: 10px 20px; margin: 5px;">Option B</button>
+        </div>
+        <p id="hostVotedText" style="display: none; font-size: 18px; font-weight: bold;"></p>
+
+        <p id="voteTallyText" style="font-size: 14px; color: #444; margin-top: 12px;">
+            Votes — Option A: 0 | Option B: 0
+        </p>
+
+        <div id="hostStartSection" style="margin-top: 16px;"></div>
+        <p id="gameStartedBanner" style="display: none; font-size: 18px; font-weight: bold; color: green; margin-top: 12px;"></p>
     </div>
 
     <!-- LIVE CHAT BOX -->
@@ -220,9 +231,75 @@
         });
 
         function sendHostAction(actionChoice) {
-            console.log('Host selected:', actionChoice);
-            socket.emit('player_action', { choice: actionChoice });
+            if (!currentRoomCode) return;
+            document.getElementById('hostVoteButtons').style.display = 'none';
+            const votedEl = document.getElementById('hostVotedText');
+            votedEl.innerText = `you have voted for ${actionChoice}`;
+            votedEl.style.display = 'block';
+            socket.emit('cast_vote', { roomCode: currentRoomCode, choice: actionChoice });
         }
+
+        function startSelectedGame(choice) {
+            if (!currentRoomCode || !choice) return;
+            alert(`this will open ${choice} in later prototypes`);
+            socket.emit('start_game', { roomCode: currentRoomCode, choice });
+        }
+
+        socket.on('vote_updated', ({ counts, leader, isTie }) => {
+            const tallyEl = document.getElementById('voteTallyText');
+            if (tallyEl && counts) {
+                tallyEl.innerText = `Votes — Option A: ${counts['Option A'] || 0} | Option B: ${counts['Option B'] || 0}`;
+            }
+
+            const startSection = document.getElementById('hostStartSection');
+            if (!startSection) return;
+
+            startSection.innerHTML = '';
+
+            if (isTie) {
+                const tieMsg = document.createElement('p');
+                tieMsg.innerText = 'Tie vote! Choose which game to start:';
+                tieMsg.style.fontWeight = 'bold';
+
+                const btnA = document.createElement('button');
+                btnA.innerText = 'Start Option A';
+                btnA.style.fontSize = '16px';
+                btnA.style.padding = '10px 18px';
+                btnA.style.margin = '5px';
+                btnA.style.cursor = 'pointer';
+                btnA.onclick = () => startSelectedGame('Option A');
+
+                const btnB = document.createElement('button');
+                btnB.innerText = 'Start Option B';
+                btnB.style.fontSize = '16px';
+                btnB.style.padding = '10px 18px';
+                btnB.style.margin = '5px';
+                btnB.style.cursor = 'pointer';
+                btnB.onclick = () => startSelectedGame('Option B');
+
+                startSection.appendChild(tieMsg);
+                startSection.appendChild(btnA);
+                startSection.appendChild(btnB);
+            } else if (leader) {
+                const startBtn = document.createElement('button');
+                startBtn.innerText = `Start ${leader}`;
+                startBtn.style.fontSize = '18px';
+                startBtn.style.padding = '12px 24px';
+                startBtn.style.margin = '5px';
+                startBtn.style.cursor = 'pointer';
+                startBtn.onclick = () => startSelectedGame(leader);
+
+                startSection.appendChild(startBtn);
+            }
+        });
+
+        socket.on('game_started', ({ choice }) => {
+            const banner = document.getElementById('gameStartedBanner');
+            if (banner) {
+                banner.innerText = `Starting ${choice}! (Game screen not built yet)`;
+                banner.style.display = 'block';
+            }
+        });
 
         function returnToMenu() {
             leaveVoiceChat();
