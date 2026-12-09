@@ -26,8 +26,11 @@
 
     <h2 id="roomDisplay"></h2>
 
-    <h3>Players Joined:</h3>
-    <ul id="playerList" style="list-style: none; padding: 0; font-size: 20px;"></ul>
+    <!-- PLAYERS JOINED (HIDDEN UNTIL ROOM CREATED) -->
+    <div id="playersSection" style="display: none; margin-top: 20px;">
+        <h3>Players Joined:</h3>
+        <ul id="playerList" style="list-style: none; padding: 0; font-size: 20px;"></ul>
+    </div>
 
     <!-- VOICE CHAT SECTION -->
     <div id="voiceSection" style="display: none; border: 1px solid #ccc; width: 300px; margin: 20px auto; padding: 10px; border-radius: 8px;">
@@ -214,6 +217,7 @@
             currentHostName = document.getElementById('hostNameInput').value || 'Host';
             document.getElementById('roomDisplay').innerText = `ROOM CODE: ${roomCode}`;
             document.getElementById('lobbySetup').style.display = 'none';
+            document.getElementById('playersSection').style.display = 'block';
             document.getElementById('hostController').style.display = 'block';
             document.getElementById('voiceSection').style.display = 'block';
             document.getElementById('chatSection').style.display = 'block';
@@ -246,15 +250,24 @@
         }
 
         socket.on('vote_updated', ({ counts, leader, isTie }) => {
+            const countA = (counts && counts['Option A']) || 0;
+            const countB = (counts && counts['Option B']) || 0;
+            const totalVotes = countA + countB;
+
             const tallyEl = document.getElementById('voteTallyText');
-            if (tallyEl && counts) {
-                tallyEl.innerText = `Votes — Option A: ${counts['Option A'] || 0} | Option B: ${counts['Option B'] || 0}`;
+            if (tallyEl) {
+                tallyEl.innerText = `Votes — Option A: ${countA} | Option B: ${countB}`;
             }
 
             const startSection = document.getElementById('hostStartSection');
             if (!startSection) return;
 
             startSection.innerHTML = '';
+
+            // Hide start game controls until at least one vote is cast
+            if (totalVotes === 0) {
+                return;
+            }
 
             if (isTie) {
                 const tieMsg = document.createElement('p');
